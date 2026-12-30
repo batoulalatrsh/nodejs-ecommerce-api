@@ -3,6 +3,7 @@ const AppError = require("../utils/apiError");
 const Cart = require("../model/cartModel");
 const Product = require("../model/productModel");
 const Coupon = require("../model/couponModel");
+const checkStock = require("../utils/checkStock");
 
 const calcTotalPrice = (cart) => {
   let totalPrice = 0;
@@ -20,15 +21,23 @@ const calcTotalPrice = (cart) => {
 exports.addProductToCart = asyncHandler(async (req, res, next) => {
   const { productId, color } = req.body;
   const product = await Product.findById(productId);
+  if (!product) {
+    return next(
+      new AppError(`There is no product for this id: ${productId}`, 404),
+    );
+  }
+
+  // User pays price after discount if product has it
+  const price = product.priceAfterDiscount || product.price;
 
   // Get Cart of logged user
   let cart = await Cart.findOne({ user: req.user._id });
 
   if (!cart) {
     // Create cart for this user with this product
-    cart = await Cart.create({
+    cart = new Cart({
       user: req.user._id,
-      cartItems: [{ product: productId, color, price: product.price }],
+      cartItems: [{ product: productId, color, price }],
     });
   } else {
     // If product exist, update product quantity
@@ -43,9 +52,16 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
       cart.cartItems[productIndex] = cartItem;
     } else {
       // If dont exist, Push product to cartItems
-      cart.cartItems.push({ product: productId, color, price: product.price });
+      cart.cartItems.push({ product: productId, color, price });
     }
   }
+
+  // Check quantity of this product only
+  await checkStock(
+    cart.cartItems.filter(
+      (item) => item.product.toString() === product._id.toString(),
+    ),
+  );
 
   // Calculate total cart price
   calcTotalPrice(cart);
@@ -86,6 +102,11 @@ exports.deleteSpecificCart = asyncHandler(async (req, res, next) => {
     { $pull: { cartItems: { _id: req.params.itemId } } },
     { new: true },
   );
+  if (!cart) {
+    return next(
+      new AppError(`There is no cart for this user id: ${req.user._id}`, 404),
+    );
+  }
 
   calcTotalPrice(cart);
   await cart.save();
@@ -132,6 +153,12 @@ exports.updateSpecificCartItem = asyncHandler(async (req, res, next) => {
     );
   }
 
+  // Check quantity of this product only
+  const productId = cart.cartItems[itemIndex].product.toString();
+  await checkStock(
+    cart.cartItems.filter((item) => item.product.toString() === productId),
+  );
+
   calcTotalPrice(cart);
 
   await cart.save();
@@ -160,6 +187,11 @@ exports.applayCoupon = asyncHandler(async (req, res, next) => {
 
   // 2) Get logged user cart to get total cart price
   const cart = await Cart.findOne({ user: req.user._id });
+  if (!cart) {
+    return next(
+      new AppError(`There is no cart for this user id: ${req.user._id}`, 404),
+    );
+  }
   const totalPrice = cart.totalCartPrice;
 
   // 3) Calculate price after priceAfterDiscount

@@ -1,6 +1,7 @@
-const { check } = require("express-validator");
+const { check, body } = require("express-validator");
 const slugify = require("slugify");
 const validatorMiddleware = require("../../middlewares/validatorMiddleware");
+const Product = require("../../model/productModel");
 const Category = require("../../model/categoryModel");
 const SubCategory = require("../../model/subCategoryModel");
 
@@ -129,6 +130,38 @@ exports.updateProductValidator = [
     .optional()
     .custom((val, { req }) => {
       req.body.slug = slugify(req.body.title);
+      return true;
+    }),
+  body("price")
+    .optional()
+    .isNumeric()
+    .withMessage("Product price must be a number")
+    .toFloat()
+    .custom(async (value, { req }) => {
+      // New priceAfterDiscount will be checked in its validator
+      if (req.body.priceAfterDiscount !== undefined) return true;
+      const product = await Product.findById(req.params.id);
+      if (product && product.priceAfterDiscount >= value) {
+        throw new Error(
+          "Product priceAfterDiscount must be a less than original price",
+        );
+      }
+      return true;
+    }),
+  body("priceAfterDiscount")
+    // Empty value means remove discount
+    .optional({ values: "falsy" })
+    .isNumeric()
+    .withMessage("Product priceAfterDiscount must be a number")
+    .toFloat()
+    .custom(async (value, { req }) => {
+      const product = await Product.findById(req.params.id);
+      const price = req.body.price ?? product?.price;
+      if (price <= value) {
+        throw new Error(
+          "Product priceAfterDiscount must be a less than original price",
+        );
+      }
       return true;
     }),
   validatorMiddleware,

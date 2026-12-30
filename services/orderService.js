@@ -5,6 +5,7 @@ const Cart = require("../model/cartModel");
 const Product = require("../model/productModel");
 const factory = require("./handlersFactory");
 const AppError = require("../utils/apiError");
+const checkStock = require("../utils/checkStock");
 
 // @desc   Create cash order
 // @route  POST /api/v1/orders/cartId
@@ -23,6 +24,7 @@ exports.createCashOrder = asyncHandler(async (req, res, next) => {
   if (!cart) {
     return next(new AppError("There is no cart with this id", 404));
   }
+  await checkStock(cart.cartItems);
 
   // 2) Get order price depend on cart price "Check if coupon apply"
   const cartPrice = cart.totalPriceAfterDiscount ?? cart.totalCartPrice;
@@ -148,6 +150,7 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
   if (!cart) {
     return next(new AppError("There is no cart with this id", 404));
   }
+  await checkStock(cart.cartItems);
 
   // 2) Get order price depend on cart price "Check if coupon apply"
   const cartPrice = cart.totalPriceAfterDiscount ?? cart.totalCartPrice;

@@ -24,7 +24,10 @@ exports.addProductToCartValidator = [
 
 exports.updateSpecificItemValidator = [
   param("itemId").isMongoId().withMessage("Invalid item ID format"),
-  body("quantity").optional(),
+  body("quantity")
+    .isInt({ min: 1 })
+    .withMessage("Quantity must be a positive integer")
+    .toInt(),
   validatorMiddleware,
 ];
 

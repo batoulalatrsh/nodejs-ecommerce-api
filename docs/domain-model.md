@@ -11,7 +11,7 @@ Related: [business-logic.md](business-logic.md) · [api.md](api.md) · [business
 | Unique index | MongoDB | Every write | If the index was never built (it relies on Mongoose's default `autoIndex`; nothing in the repo builds indexes explicitly) |
 | `required`, `min`, `max`, `enum`, length | Mongoose only | `create()` and `save()` | `findOneAndUpdate` / `findByIdAndUpdate`, except in the generic update, which passes `runValidators` |
 | `ref` | Nothing | Only used for `populate` | Always: a reference can point to a missing document |
-| Request validators | express-validator | Only on routes that mount them | See the unwired validators in [OQ-14 and OQ-16](open-questions.md) |
+| Request validators | express-validator | Only on routes that mount them | All validators in the repository are now mounted |
 
 The only unique indexes are `User.email`, `Category.name`, `Brand.name`, `subCategory.name`, `Coupon.name` and the pair `Review.(user, product)`.
 
@@ -50,7 +50,7 @@ All entities also have `_id`, `createdAt` and `updatedAt`.
 | `email` | String | required, **unique**, lowercase |
 | `phone`, `profileImg` | String | none; `profileImg` is a bare filename, not a URL |
 | `password` | String | required, min 6, bcrypt-hashed (cost 12) in the `save` hook ([L74-79](../model/userModel.js#L74-L79)) |
-| `passwordChangedAt` | Date | set by both change-password endpoints, **not** by password reset |
+| `passwordChangedAt` | Date | set by both change-password endpoints and by password reset |
 | `role` | String | `user` (default), `manager`, `admin` |
 | `passwordResetCode` | String | SHA-256 of the 6-digit code |
 | `passwordReserExpires` | Date | spelled this way in the schema |
@@ -78,7 +78,7 @@ All entities also have `_id`, `createdAt` and `updatedAt`.
 | `quantity` | required Number; **no minimum**, so it can go negative |
 | `sold` | default 0; client-settable |
 | `price` | required, max 100000, **no minimum** |
-| `priceAfterDiscount` | optional; must be below `price` (create validator only) |
+| `priceAfterDiscount` | optional; must be below `price` (request validators); the price clients pay |
 | `colors` | array of strings |
 | `imageCover` | required |
 | `images` | array of strings |
@@ -109,7 +109,7 @@ Every `find*` populates `user` (name, profileImg, email, phone) and `cartItems.p
 | Concept | Meaning in this code |
 |---|---|
 | Item identity in a cart | product id **and** color; the same product in two colors is two lines |
-| Price snapshot | `cartItems.price` copies `product.price` when the line is first added and is never refreshed |
+| Price snapshot | `cartItems.price` copies the sale price, or `price` if there is none, when the line is first added and is never refreshed |
 | Payable total | `totalPriceAfterDiscount` if set, otherwise `totalCartPrice` |
 | Order state | Two independent booleans, `isPaid` and `isDelivered`; no status field, cancellation or refund |
 | Rating aggregate | Recalculated after a review is saved or deleted; set to `0` when no reviews remain |

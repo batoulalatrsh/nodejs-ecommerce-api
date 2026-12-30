@@ -152,7 +152,7 @@ exports.verifyPassResetCode = asyncHandler(async (req, res, next) => {
   // 1) Get user based on email and reset code
   const hashedResetCode = crypto
     .createHash("sha256")
-    .update(req.body.code)
+    .update(String(req.body.code))
     .digest("hex");
 
   const user = await User.findOne({
