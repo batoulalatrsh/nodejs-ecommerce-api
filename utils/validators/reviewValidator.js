@@ -47,6 +47,10 @@ exports.updateReviewValidator = [
       }
       return true;
     }),
+  check("rating")
+    .optional()
+    .isFloat({ min: 1, max: 5 })
+    .withMessage("Rating value must be between 1 to 5"),
 
   validatorMiddleware,
 ];

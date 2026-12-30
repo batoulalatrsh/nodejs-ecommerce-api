@@ -69,7 +69,8 @@ exports.updateUserdValidator = [
     .withMessage("Invalid email address")
     .custom(async (val, { req }) => {
       const user = await User.findOne({ email: val });
-      if (user) {
+      // Email can be the same email of this user
+      if (user && user._id.toString() !== req.params.id) {
         return Promise.reject(new Error("E-mail already exist"));
       }
     }),
@@ -173,7 +174,8 @@ exports.updateLoggedUserdValidator = [
     .withMessage("Invalid email address")
     .custom(async (val, { req }) => {
       const user = await User.findOne({ email: val });
-      if (user) {
+      // Email can be the same email of logged user
+      if (user && user._id.toString() !== req.user._id.toString()) {
         return Promise.reject(new Error("E-mail already exist"));
       }
     }),

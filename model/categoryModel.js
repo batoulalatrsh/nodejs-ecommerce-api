@@ -24,13 +24,15 @@ const categorySchema = new mongoose.Schema(
 // This part for return URL to client
 const setImageUrl = (doc) => {
   // Set image URL
-  if (doc.image) {
+  if (doc.image && !doc.image.startsWith("http")) {
     const imgUrl = `${process.env.BASE_URL}/categories/${doc.image}`;
     doc.image = imgUrl;
   }
 };
 categorySchema.post("init", (doc) => {
   setImageUrl(doc);
+  // URL is only for response, don't save it into DB
+  doc.unmarkModified("image");
 });
 
 categorySchema.post("save", (doc) => {

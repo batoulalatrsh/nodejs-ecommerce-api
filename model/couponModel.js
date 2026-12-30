@@ -16,6 +16,8 @@ const couponSchema = new mongoose.Schema(
     discount: {
       type: Number,
       required: [true, "Coupon discount value required"],
+      min: [0, "Discount can't be negative"],
+      max: [100, "Discount can't exceed 100"],
     },
   },
   { timestamps: true },

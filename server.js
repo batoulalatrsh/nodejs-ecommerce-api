@@ -59,12 +59,15 @@ if (process.env.NODE_ENV === "development") {
 const limiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 30,
+  // Count requests for each email, because reset code belongs to one email
+  keyGenerator: (req) => String(req.body?.email).toLowerCase(),
   message:
     "Too many acounts created from yhis IP, pease try again after 15 minute",
 });
 
 // Apply the rate limiting middleware to all requests.
 app.use("/api/v1/auth/resetPassword", limiter);
+app.use("/api/v1/auth/verifyResetCode", limiter);
 
 // Mount routes
 mountRoutes(app);

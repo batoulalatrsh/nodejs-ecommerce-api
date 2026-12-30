@@ -56,7 +56,19 @@ const userSchema = new mongoose.Schema(
       },
     ],
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    // Hide sensitive data from response
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.passwordResetCode;
+        delete ret.passwordReserExpires;
+        delete ret.passwordResetVerified;
+        return ret;
+      },
+    },
+  },
 );
 
 userSchema.pre("save", async function () {

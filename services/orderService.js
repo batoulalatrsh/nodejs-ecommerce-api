@@ -5,7 +5,6 @@ const Cart = require("../model/cartModel");
 const Product = require("../model/productModel");
 const factory = require("./handlersFactory");
 const AppError = require("../utils/apiError");
-const User = require("../model/userModel");
 
 // @desc   Create cash order
 // @route  POST /api/v1/orders/cartId
@@ -16,16 +15,17 @@ exports.createCashOrder = asyncHandler(async (req, res, next) => {
   const shippingPrice = 0;
   const taxPrice = 0;
 
-  // 1) Get cart depent on cartId
-  const cart = await Cart.findById(req.params.id);
+  // 1) Get cart depent on cartId and logged user
+  const cart = await Cart.findOne({
+    _id: req.params.id,
+    user: req.user._id,
+  });
   if (!cart) {
-    return next(new AppError("There is no cart with this id"), 404);
+    return next(new AppError("There is no cart with this id", 404));
   }
 
   // 2) Get order price depend on cart price "Check if coupon apply"
-  const cartPrice = cart.totalPriceAfterDiscount
-    ? cart.totalPriceAfterDiscount
-    : cart.totalCartPrice;
+  const cartPrice = cart.totalPriceAfterDiscount ?? cart.totalCartPrice;
 
   const totalOrderPrice = cartPrice + taxPrice + shippingPrice;
 
@@ -72,7 +72,19 @@ exports.getAllOrders = factory.getAll(Order);
 // @desc   Get specific order
 // @route  GET /api/v1/orders/:orderId
 // @access Protected/User-Manger-Admin
-exports.findSpecificOrder = factory.getOne(Order);
+exports.findSpecificOrder = asyncHandler(async (req, res, next) => {
+  // User can get only his orders
+  const order = await Order.findOne({
+    _id: req.params.id,
+    user: req.user._id,
+  });
+  if (!order) {
+    return next(
+      new AppError(`There is no such a order id: ${req.params.id}`, 404),
+    );
+  }
+  res.status(200).json({ data: order });
+});
 
 // @desc   Update order paid status to paid
 // @route  PUT /api/v1/orders/:id/pay
@@ -128,16 +140,17 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
   const shippingPrice = 0;
   const taxPrice = 0;
 
-  // 1) Get cart depent on cartId
-  const cart = await Cart.findById(req.params.id);
+  // 1) Get cart depent on cartId and logged user
+  const cart = await Cart.findOne({
+    _id: req.params.id,
+    user: req.user._id,
+  });
   if (!cart) {
-    return next(new AppError("There is no cart with this id"), 404);
+    return next(new AppError("There is no cart with this id", 404));
   }
 
   // 2) Get order price depend on cart price "Check if coupon apply"
-  const cartPrice = cart.totalPriceAfterDiscount
-    ? cart.totalPriceAfterDiscount
-    : cart.totalCartPrice;
+  const cartPrice = cart.totalPriceAfterDiscount ?? cart.totalCartPrice;
 
   const totalOrderPrice = cartPrice + taxPrice + shippingPrice;
 
@@ -149,7 +162,7 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
           product_data: {
             name: `Order for ${req.user.name}`,
           },
-          unit_amount: totalOrderPrice * 100,
+          unit_amount: Math.round(totalOrderPrice * 100),
           currency: "egp",
         },
         quantity: 1,
@@ -174,14 +187,16 @@ const createCardOrder = async (session) => {
   const orderPrice = session.amount_total / 100;
 
   const cart = await Cart.findById(cartId);
-  const user = await User.findOne(session.customer_details.customer_email);
 
-  console.log("user:", user);
-  console.log("cart:", cart);
+  // Cart is deleted after creating order, so this event was handled before
+  if (!cart) {
+    console.log(`There is no cart for this session: ${session.id}`);
+    return;
+  }
 
   // Create order
   const order = await Order.create({
-    user: user._id,
+    user: cart.user,
     cartItems: cart.cartItems,
     shippingAddress,
     totalOrderPrice: orderPrice,
@@ -221,7 +236,7 @@ exports.webhookCheckout = asyncHandler(async (req, res, next) => {
   }
   if (event.type === "checkout.session.completed") {
     // Create order
-    createCardOrder(event.data.object);
+    await createCardOrder(event.data.object);
   }
 
   res.status(200).json({ received: true });

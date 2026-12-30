@@ -16,7 +16,6 @@ exports.signup = asyncHandler(async (req, res, next) => {
     name: req.body.name,
     email: req.body.email,
     password: req.body.password,
-    role: req.body.role,
   });
   // 2) Generate token
   const token = generateToken(user._id);
@@ -150,13 +149,14 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
 // @route  post /api/v1/auth/verifyResetCode
 // @access Public
 exports.verifyPassResetCode = asyncHandler(async (req, res, next) => {
-  // 1) Get user based on reset code
+  // 1) Get user based on email and reset code
   const hashedResetCode = crypto
     .createHash("sha256")
     .update(req.body.code)
     .digest("hex");
 
   const user = await User.findOne({
+    email: req.body.email,
     passwordResetCode: hashedResetCode,
     passwordReserExpires: { $gt: Date.now() },
   });
@@ -183,14 +183,15 @@ exports.resetPassword = asyncHandler(async (req, res, next) => {
     );
   }
 
-  // 2) Check if reset code verified
-  if (!user.passwordResetVerified) {
+  // 2) Check if reset code verified and not expired
+  if (!user.passwordResetVerified || user.passwordReserExpires < Date.now()) {
     return next(
       new AppError(`Reset code is not verified ${req.body.email}`, 400),
     );
   }
 
   user.password = req.body.newPassword;
+  user.passwordChangedAt = Date.now();
   user.passwordResetCode = undefined;
   user.passwordReserExpires = undefined;
   user.passwordResetVerified = undefined;
