@@ -15,7 +15,7 @@ const sendErrorForProd = (error, res) =>
   });
 
 const handleJwtSihnature = () =>
-  new ApiError("Invaild token, please login again", 401);
+  new ApiError("Invalid token, please login again", 401);
 
 const handleJwtExpired = () =>
   new ApiError("Expired token, please login again", 401);

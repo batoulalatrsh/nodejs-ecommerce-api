@@ -70,13 +70,13 @@ app.use("/api/v1/auth/resetPassword", limiter);
 mountRoutes(app);
 
 app.all("/{*splat}", (req, res, next) => {
-  // Create error and sent it to erorr handler middleware
+  // Create error and sent it to error handler middleware
   // const err = new Error(`Can not find this route: ${req.originalUrl}`);
-  // Send error to erorr handler middleware
+  // Send error to error handler middleware
   next(new ApiError(`Can not find this route: ${req.originalUrl}`, 400));
 });
 
-// Global erorr handler middleware
+// Global error handler middleware
 app.use(globalError);
 
 const PORT = process.env.PORT || 5000;
