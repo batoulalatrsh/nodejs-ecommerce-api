@@ -20,7 +20,7 @@ exports.createCouponValidator = [
       return true;
     }),
   check("expire").notEmpty().withMessage("Coupon Expire date is required"),
-  check("discount").notEmpty().withMessage("Coupon Expire date is required"),
+  check("discount").notEmpty().withMessage("Coupon discount is required"),
   validatorMiddleware,
 ];
 

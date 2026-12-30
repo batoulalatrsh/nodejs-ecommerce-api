@@ -22,6 +22,8 @@ Statements are confirmed unless labelled otherwise.
 
 The critical defects were fixed; see [the status list](open-questions.md#status). After the fixes, the app was run the same way with 133 checks covering all 63 routes. The new unique review index was checked only in the schema, because the stand-in does not build indexes.
 
+The work listed before release 1 in [feature-scope.md](feature-scope.md#7-backend-work) (sale price, stock, error codes, page counts) followed, with 68 more checks and the 63-route run repeated. Concurrent orders were not tested.
+
 ## Request pipeline
 
 [server.js](../server.js): CORS (all origins) → compression → Stripe webhook (raw body) → JSON parser (20 KB) → `$` sanitizer → static uploads → limiter on `/auth/verifyResetCode` and `/auth/resetPassword` → routes → 400 for unknown routes → error handler.
@@ -91,7 +93,7 @@ Staff cannot shop: these routes accept only `user`.
 - **Rules:** a 6-digit code is stored hashed and valid for 10 minutes; if the email fails, the code is cleared; verification needs both email and code; the reset requires `passwordResetVerified` and an unexpired code; success clears all reset fields, ends older sessions and logs the user in
 - **Database:** `User` find and save in each step
 - **Success:** 200 each; the last returns a token
-- **Failures:** 404 unknown email or bad code; 400 not verified; 429 over 30 per hour per email (last two steps); 500 email failure, short password or non-string code
+- **Failures:** 404 unknown email or bad code; 400 not verified or short password; 429 over 30 per hour per email (last two steps); 500 email failure
 - **Models:** User · **Source:** [authService.js:103-205](../services/authService.js#L103-L205)
 
 ### Change password
@@ -123,7 +125,7 @@ Staff cannot shop: these routes accept only `user`.
 - **Validation:** create requires name, email, password and phone; update requires an email and a phone
 - **Rules:** admins can assign any role; nothing protects the last admin; update writes a fixed list of fields and never the password
 - **Database:** `User` CRUD; image resized to 600×600
-- **Success:** 200/201/204 · **Failures:** 400; 404; 500 invalid role on create. An invalid role on update is **stored**, because update validators do not run (inferred)
+- **Success:** 200/201/204 · **Failures:** 400, including an invalid role on create; 404. An invalid role on update is **stored**, because update validators do not run (inferred)
 - **Models:** User · **Source:** [user.route.js:39-54](../routes/user.route.js#L39-L54), [userService.js:47-64](../services/userService.js#L47-L64)
 
 ### Wishlist and addresses
@@ -131,7 +133,7 @@ Staff cannot shop: these routes accept only `user`.
 - **Validation:** the product must exist; the address alias must be unique for the user, with details and an EG/SA phone
 - **Rules:** adding a wishlist product twice has no effect; removing something absent still succeeds; addresses cannot be edited and are not used by orders (OQ-30)
 - **Database:** `User` update with `$addToSet` or `$pull`
-- **Success:** 200 · **Failures:** 400; 500 malformed id on delete
+- **Success:** 200 · **Failures:** 400
 - **Models:** User, Product · **Source:** [wishListService.js](../services/wishListService.js), [addressService.js](../services/addressService.js)
 
 ## Catalog
@@ -143,11 +145,11 @@ Staff cannot shop: these routes accept only `user`.
 - **Rules:**
   - Names are unique per collection; subcategory names are unique across *all* categories
   - The slug is regenerated when the name or title changes
-  - `priceAfterDiscount` must be below `price`, on create only ([productValidator.js:38-50](../utils/validators/productValidator.js#L38-L50))
+  - `priceAfterDiscount` must be below `price`, on create and edit ([productValidator.js:39-51](../utils/validators/productValidator.js#L39-L51))
   - Images become JPEG: 600×600, or 2000×1333 for products
 - **Database:** insert; or `findOneAndUpdate` with schema validation, followed by `save()`
 - **Success:** 201 / 200
-- **Failures:** 400; 404; 500 duplicates and schema errors
+- **Failures:** 400; 404; 409 duplicates
 - **Models:** Category, subCategory, Brand, Product · **Source:** [handlersFactory.js:18-39](../services/handlersFactory.js#L18-L39)
 
 ### Delete catalog items
@@ -161,8 +163,8 @@ Staff cannot shop: these routes accept only `user`.
 ### Browse and search
 - **Endpoints / role:** all catalog `GET`s, public
 - **Rules:** paging, sorting, field selection, keyword and field filters (OQ-29); out-of-stock products are not hidden
-- **Database:** count plus find · **Success:** 200 · **Failures:** 400; 404; 500 wrongly typed filter
-- **Source:** [handlersFactory.js:41-82](../services/handlersFactory.js#L41-L82), [apiFeatures.js](../utils/apiFeatures.js)
+- **Database:** count plus find · **Success:** 200 · **Failures:** 400, including a wrongly typed filter; 404
+- **Source:** [handlersFactory.js:41-85](../services/handlersFactory.js#L41-L85), [apiFeatures.js](../utils/apiFeatures.js)
 
 ## Reviews
 
@@ -179,20 +181,20 @@ Staff cannot shop: these routes accept only `user`.
 
 ### Add to cart
 - **Endpoint / role:** `POST /cart`, `user`
-- **Preconditions:** product exists (not validated: 500 otherwise)
+- **Preconditions:** the product exists and has enough stock
 - **Validation:** `productId` is an id; `color` non-empty if sent
-- **Rules:** creates the cart if needed; the same product and color adds 1, otherwise a new line; `quantity` is ignored (OQ-16); the price is copied from `product.price`, not `priceAfterDiscount` (OQ-15); any coupon is removed; stock is not checked (OQ-13)
+- **Rules:** creates the cart if needed; the same product and color adds 1, otherwise a new line; `quantity` is ignored (OQ-16); the price is copied from `priceAfterDiscount` if set, otherwise `price`; any coupon is removed; the product's total across colours cannot exceed its stock
 - **Database:** `Product` find, `Cart` find, then create or save
-- **Success:** 200 · **Failures:** 400; 500
-- **Models:** Cart, Product · **Source:** [cartService.js:20-61](../services/cartService.js#L20-L61)
+- **Success:** 200 · **Failures:** 400; 404
+- **Models:** Cart, Product · **Source:** [cartService.js:21-77](../services/cartService.js#L21-L77)
 
 ### Change, remove or clear
 - **Endpoints / role:** `PUT /cart/:itemId`, `DELETE /cart/:itemId`, `DELETE /cart`; `user`
-- **Validation:** item id format on delete only; the quantity validator is not mounted
-- **Rules:** totals are recalculated and any coupon removed; quantity must be at least 1 (schema), and decimals are accepted; removing the last item leaves an empty cart that can still be ordered for 0 (ran)
+- **Validation:** item id format; whole quantity of 1 or more
+- **Rules:** totals are recalculated and any coupon removed; a new quantity cannot exceed the stock; removing the last item leaves an empty cart that can still be ordered for 0 (ran)
 - **Database:** `Cart` update, save or delete
-- **Success:** 200 / 204 · **Failures:** 404 missing cart or item on update; 500 invalid quantity, or removing an item with no cart
-- **Models:** Cart · **Source:** [cartService.js:83-144](../services/cartService.js#L83-L144)
+- **Success:** 200 / 204 · **Failures:** 400 invalid quantity or low stock; 404 missing cart or item
+- **Models:** Cart · **Source:** [cartService.js:99-171](../services/cartService.js#L99-L171)
 
 ### Apply a coupon
 - **Endpoint / role:** `PUT /cart/applyCoupon`, `user`
@@ -200,27 +202,27 @@ Staff cannot shop: these routes accept only `user`.
 - **Validation:** none at request level
 - **Rules:** `total − total × discount / 100`, to 2 decimals; a new coupon replaces the previous one, always computed from the full total; the name is case-insensitive; no usage limits (OQ-14)
 - **Database:** `Coupon` find, `Cart` find and save
-- **Success:** 200 · **Failures:** 400 invalid or expired; 500 no cart
-- **Models:** Coupon, Cart · **Source:** [cartService.js:149-179](../services/cartService.js#L149-L179)
+- **Success:** 200 · **Failures:** 400 invalid or expired; 404 no cart
+- **Models:** Coupon, Cart · **Source:** [cartService.js:176-211](../services/cartService.js#L176-L211)
 
 ### Manage coupons
 - **Endpoints / role:** `/coupons` CRUD, admin or manager
-- **Validation:** schema only on create, because the validator is not mounted; none on update beyond the id
+- **Validation:** request validator and schema on create; schema only on update
 - **Rules:** unique uppercase name; the discount must be 0–100
-- **Database:** `Coupon` CRUD · **Success:** 200/201/204 · **Failures:** 500 for missing fields an out-of-range discount or a duplicate name
+- **Database:** `Coupon` CRUD · **Success:** 200/201/204 · **Failures:** 400 for missing fields or an out-of-range discount; 400 or 409 for a duplicate name
 - **Models:** Coupon · **Source:** [coupon.route.js](../routes/coupon.route.js), [couponModel.js](../model/couponModel.js)
 
 ## Orders
 
 ### Cash order
 - **Endpoint / role:** `POST /orders/:cartId`, `user`
-- **Preconditions:** the cart exists and belongs to the caller; contents, stock (OQ-13) and address (OQ-30) are not checked
+- **Preconditions:** the cart exists, belongs to the caller and its products are in stock; an empty cart and the address (OQ-30) are not checked
 - **Validation:** none
 - **Rules:** total is the discounted total if a coupon is applied, otherwise the cart total; tax and shipping are fixed at 0; the order starts unpaid and undelivered
 - **Database:** `Cart` find → `Order` create → `Product` bulk update (`quantity` down, `sold` up) → `Cart` delete. No transaction (OQ-17)
 - **Success:** 200 with the order
-- **Failures:** 404 for a missing cart; 500 for a malformed id or missing body
-- **Models:** Order, Cart, Product · **Source:** [orderService.js:13-58](../services/orderService.js#L13-L58)
+- **Failures:** 400 for low stock or a malformed id; 404 for a missing cart or product
+- **Models:** Order, Cart, Product · **Source:** [orderService.js:14-60](../services/orderService.js#L14-L60)
 
 ### Card order
 - **Endpoints / role:** `GET /orders/checkout-session/:cartId` (`user`), then `POST /webhook-checkout` (Stripe)
@@ -229,23 +231,23 @@ Staff cannot shop: these routes accept only `user`.
 - **Rules:** one Stripe line item for the whole total, in EGP; the cart id and address travel in the session; `checkout.session.completed` creates a paid `card` order for the cart's owner, from its contents at that moment; if the cart is gone the event is ignored
 - **Database:** `Cart` find; later `Cart` find, then the same writes as a cash order
 - **Success:** 200 with the session; 200 to Stripe after the order is saved
-- **Failures:** 404 missing cart; 500 without a body; 400 bad signature
-- **Models:** Order, Cart, Product · **Source:** [orderService.js:138-243](../services/orderService.js#L138-L243)
+- **Failures:** 400 low stock or bad signature; 404 missing cart or product
+- **Models:** Order, Cart, Product · **Source:** [orderService.js:140-246](../services/orderService.js#L140-L246)
 
 ### View orders
 - **Endpoints / role:** `GET /orders` (all roles), `GET /orders/:id` (`user` only)
 - **Rules:** customers see only their own and staff see all; staff get 403 on a single order (OQ-23)
 - **Database:** `Order` find, with user and product populated
-- **Success:** 200 · **Failures:** 404; 500 malformed id
-- **Models:** Order, User, Product · **Source:** [orderService.js:60-75](../services/orderService.js#L60-L75)
+- **Success:** 200 · **Failures:** 400 malformed id; 404
+- **Models:** Order, User, Product · **Source:** [orderService.js:62-77](../services/orderService.js#L62-L77)
 
 ### Mark paid or delivered
 - **Endpoints / role:** `PUT /orders/:id/pay`, `PUT /orders/:id/deliver`; admin or manager
 - **Preconditions:** only that the order exists; delivery does not require payment (OQ-24)
 - **Validation:** none · **Rules:** sets the flag and the current time; repeating overwrites the time; irreversible
 - **Database:** `Order` find and save
-- **Success:** 200 · **Failures:** 404; 500 malformed id
-- **Models:** Order · **Source:** [orderService.js:92-133](../services/orderService.js#L92-L133)
+- **Success:** 200 · **Failures:** 400 malformed id; 404
+- **Models:** Order · **Source:** [orderService.js:94-135](../services/orderService.js#L94-L135)
 
 ---
 
@@ -253,13 +255,10 @@ Staff cannot shop: these routes accept only `user`.
 
 | Rule | Validator | Service | Database / schema |
 |---|---|---|---|
-| Coupon fields | Written, **not mounted** | none | required and unique name |
-| Cart quantity on update | Written, **not mounted**, and has no rule | used as sent | min 1 |
 | Cart quantity on add | Integer ≥ 1 | **ignored** | min 1 |
 | Product description | Max 2000 | none | min 20, no max |
 | Product price | Numeric | none | max 100000, no min |
-| Name lengths on update | none | none | Checked (returns 500) |
-| Discount below price | Create only | none | none |
+| Name lengths on update | none | none | Checked (returns 400) |
 | One cart per user | none | By convention | **no index** |
 | Rating with no reviews | 1–5 | writes **0** | min 1, default 1 |
 | Email on admin update | Required | optional | unique |

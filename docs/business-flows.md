@@ -27,14 +27,14 @@ sequenceDiagram
     C->>A: PUT /auth/resetPassword {email, newPassword}
     A-->>C: 200 {token}, logged in
 ```
-The code must be sent as a string. Requesting a new code cancels the previous one. The code's 10 minutes also cover the last step. Other sessions are logged out.
+Requesting a new code cancels the previous one. The code's 10 minutes also cover the last step. Other sessions are logged out.
 
 ### 3. Browse
 1. `GET /categories`, then `GET /categories/:categoryId/subcategories`.
 2. `GET /products` with filters, sorting and paging.
 3. `GET /products/:id` for details and reviews.
 
-⚠ Page counts ignore filters (OQ-29). ⚠ Unrated products show a rating of 1 or 0; use `ratingsQuantity` (OQ-26).
+⚠ Unrated products show a rating of 1 or 0; use `ratingsQuantity` (OQ-26).
 
 ### 4. Wishlist and addresses
 - Wishlist: `POST /wishlist`, `GET /wishlist`, `DELETE /wishlist/:productId`.
@@ -46,7 +46,7 @@ The code must be sent as a string. Requesting a new code cancels the previous on
 3. `GET /cart` shows it; a 404 means there is no cart yet.
 4. `PUT /cart/applyCoupon` **last**: any later cart change removes the discount.
 
-⚠ Stock is not checked (OQ-13). ⚠ The regular price is charged even if the product shows a discounted price (OQ-15).
+The sale price is charged when there is one, and requests above the available stock are refused.
 
 ### 6a. Pay with cash
 ```mermaid

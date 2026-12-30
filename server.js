@@ -43,6 +43,12 @@ app.set("query parser", "extended");
 // Middleware
 app.use(express.json({ limit: "20kb" }));
 
+// Request without body => empty object
+app.use((req, res, next) => {
+  req.body = req.body || {};
+  next();
+});
+
 // To apply data santization
 app.use(mongoSanitize());
 

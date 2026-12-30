@@ -17,7 +17,7 @@ Send `Authorization: Bearer <token>`, using the token from signup, login, passwo
 | Password changed after the token was issued | 401 | `User recently change his password, please login again` |
 | Wrong role | 403 | `You are not allowed to access this route` |
 
-With `NODE_ENV=development`, invalid and expired tokens return **500** instead, and errors include `error` and `stack` ([errorMiddleware.js:27-37](../middlewares/errorMiddleware.js#L27-L37)).
+With `NODE_ENV=development`, errors also include `error` and `stack` ([errorMiddleware.js:68-72](../middlewares/errorMiddleware.js#L68-L72)).
 
 These failures apply to every protected endpoint and are not repeated below.
 
@@ -40,12 +40,12 @@ A client must handle all of these:
 
 4\. The rate limiter returns 429 as **plain text**.
 
-Ownership failures on reviews use format 1 with status 400, not 403. Unknown routes return **400**, not 404 ([server.js:75-80](../server.js#L75-L80)). Many client mistakes return 500 (OQ-22).
+Ownership failures on reviews use format 1 with status 400, not 403. Unknown routes return **400**, not 404 ([server.js:81-86](../server.js#L81-L86)). Invalid data returns 400 and a duplicate unique value 409, both in format 2 unless a request validator catches them first.
 
 ### Request bodies
 JSON up to 20 KB. `$` is stripped from JSON and query values (OQ-20). Images use `multipart/form-data`, must have an `image/*` type (else 400 `Only images allowed`) and have no size limit configured.
 
-Several endpoints return 500 when no body is sent at all. Always send at least `{}`.
+A request without a body is treated as an empty object.
 
 ### List endpoints
 All `GET` collections ([apiFeatures.js](../utils/apiFeatures.js)) accept:
@@ -62,15 +62,15 @@ All `GET` collections ([apiFeatures.js](../utils/apiFeatures.js)) accept:
 { "results": 2, "page": { "currentPage": 1, "limit": 50, "numberOfPages": 1, "next": 2, "prev": 1 }, "data": [] }
 ```
 
-`next` and `prev` appear only when relevant. `numberOfPages` ignores filters (OQ-29). A value of the wrong type (`?price=abc`) or a repeated `sort` returns 500.
+`next` and `prev` appear only when relevant. `numberOfPages` counts only the matching documents. A value of the wrong type (`?price=abc`) returns 400; a repeated `sort` returns 500.
 
 ### Common CRUD results
 
 | Operation | Success | Errors |
 |---|---|---|
 | Get one | 200 `{ data }` | 400 malformed id, 404 `No document for this id: <id>` |
-| Create | 201 `{ data }` | 400 validation, 500 duplicate name or schema violation |
-| Update | 200 `{ data }` | 400, 404, 500 duplicate; 500 if a schema rule fails |
+| Create | 201 `{ data }` | 400 validation or schema rule, 409 duplicate name |
+| Update | 200 `{ data }` | 400, 404, 409 duplicate |
 | Delete | 204, empty | 400 malformed id, 404 not found |
 
 ---
@@ -84,8 +84,8 @@ Source: [auth.route.js](../routes/auth.route.js), [authValiator.js](../utils/val
 | `POST /signup` | `name` (min 2), `email` (unused), `password` (min 6), `passwordConfirm`. `role` is ignored | 201 `{ data: user, token }` | 400 |
 | `POST /login` | `email`, `password` (min 6) | 200 `{ data: user, token }` | 400; 401 `Incorrect email or password` |
 | `POST /forgotPassword` | `email` | 200 `{ status: "Success", message }` | 404 unknown email; 500 `There is an error in sending code` |
-| `POST /verifyResetCode` | `email`, `code` (a **string**) | 200 `{ status: "Success" }` | 404 `Reset code invalid or expired`; 429 after 30 per hour; 500 if a number or missing |
-| `PUT /resetPassword` | `email`, `newPassword` | 200 `{ token }` | 400 code not verified or expired; 404 unknown email; 429 after 30 per hour; 500 if shorter than 6 or missing |
+| `POST /verifyResetCode` | `email`, `code` | 200 `{ status: "Success" }` | 404 `Reset code invalid or expired`; 429 after 30 per hour |
+| `PUT /resetPassword` | `email`, `newPassword` | 200 `{ token }` | 400 code not verified or expired; 404 unknown email; 429 after 30 per hour; 400 if shorter than 6 or missing |
 
 The 30 requests per hour are counted per email and shared by the last two steps. User objects never include the password or reset fields.
 
@@ -157,18 +157,18 @@ Source: [product.route.js](../routes/product.route.js), [productValidator.js](..
 | `GET /` | Public | list; `category` is populated with its name |
 | `GET /:id` | Public | also includes `reviews` |
 | `POST /` | admin, manager | multipart, see below |
-| `PUT /:id` | admin, manager | multipart or JSON; only `id` is checked by the request validator |
+| `PUT /:id` | admin, manager | multipart or JSON; `price` and `priceAfterDiscount` are checked against each other. Send an empty `priceAfterDiscount` to remove it |
 | `DELETE /:id` | admin | |
 
 **Create fields**
 
 | Field | Rule |
 |---|---|
-| `title` | required, 3–100 (over 100 returns 500) |
-| `description` | required, 20–2000 (under 20 returns 500) |
+| `title` | required, 3–100 |
+| `description` | required, 20–2000 |
 | `quantity` | required, numeric; negative accepted |
-| `price` | required, numeric, up to 100000 (over returns 500); negative accepted |
-| `priceAfterDiscount` | optional, below `price` |
+| `price` | required, numeric, up to 100000; negative accepted |
+| `priceAfterDiscount` | optional, below `price`; this is what clients pay |
 | `category` | required, must exist |
 | `subcategories` | optional array of ids that exist and belong to `category` |
 | `brand` | optional id; existence not checked |
@@ -198,7 +198,7 @@ Source: [wishListService.js](../services/wishListService.js), [wishListValidator
 |---|---|---|
 | `GET /` | none | 200 `{ status, data: [product] }` |
 | `POST /` | `productId` (must exist, else 400) | 200 `{ status, message, data: [productId] }`; repeating has no effect |
-| `DELETE /:productId` | none | 200, same shape, even if absent; 500 malformed id |
+| `DELETE /:productId` | none | 200, same shape, even if absent; 400 malformed id |
 
 ## Addresses: `/addresses` (role `user`)
 
@@ -208,7 +208,7 @@ Source: [addressService.js](../services/addressService.js), [addressValidator.js
 |---|---|---|
 | `GET /` | none | 200 `{ status, data: [address] }` |
 | `POST /` | `alias` (min 2, unique per user), `details`, `phone` (EG/SA), optional `city`, `postalCode` | **200** `{ status, message, data: [address] }` |
-| `DELETE /:addressId` | none | 200, even if absent; 500 malformed id |
+| `DELETE /:addressId` | none | 200, even if absent; 400 malformed id |
 
 There is no update endpoint.
 
@@ -219,11 +219,11 @@ Source: [cart.route.js](../routes/cart.route.js), [cartService.js](../services/c
 | Method and path | Body | Success | Errors |
 |---|---|---|---|
 | `GET /` | none | 200 | 404 when no cart exists: treat as empty |
-| `POST /` | `productId`, optional `color`; `quantity` is validated but ignored (OQ-16) | 200, always adds 1 | 400; 500 product missing |
-| `PUT /:itemId` | `quantity` (≥ 1) | 200 | 404 no cart or item; 500 invalid quantity |
-| `DELETE /:itemId` | none | 200, even if absent | 400 malformed id; 500 no cart |
+| `POST /` | `productId`, optional `color`; `quantity` is validated but ignored (OQ-16) | 200, always adds 1 | 400, also when stock is too low; 404 product missing |
+| `PUT /:itemId` | `quantity` (whole number ≥ 1) | 200 | 400 invalid quantity or stock too low; 404 no cart or item |
+| `DELETE /:itemId` | none | 200, even if absent | 400 malformed id; 404 no cart |
 | `DELETE /` | none | 204 | |
-| `PUT /applyCoupon` | `couponName` (case-insensitive) | 200 | 400 `Coupon is expired or invalid`; 500 no cart |
+| `PUT /applyCoupon` | `couponName` (case-insensitive) | 200 | 400 `Coupon is expired or invalid`; 404 no cart |
 
 ```json
 {
@@ -247,7 +247,7 @@ Source: [coupon.route.js](../routes/coupon.route.js).
 | Method and path | Body |
 |---|---|
 | `GET /`, `GET /:id` | none |
-| `POST /` | `name` (unique), `expire` (date), `discount` (percent, 0–100). Errors are 500: the validator is not mounted (OQ-14) |
+| `POST /` | `name` (unique), `expire` (date), `discount` (percent, 0–100). 400 for invalid or duplicate values |
 | `PUT /:id` | any of the above |
 | `DELETE /:id` | none |
 
@@ -257,16 +257,16 @@ Source: [order.route.js](../routes/order.route.js), [orderService.js](../service
 
 | Method and path | Role | Body | Success | Errors |
 |---|---|---|---|---|
-| `POST /:cartId` | user | `{ shippingAddress: { details, phone, city, postalCode } }`, unvalidated | **200** `{ status, data: order }` | 404 cart missing or not yours; 500 malformed id or no body |
+| `POST /:cartId` | user | `{ shippingAddress: { details, phone, city, postalCode } }`, unvalidated | **200** `{ status, data: order }` | 400 stock too low or malformed id; 404 cart missing or not yours, or a product was deleted |
 | `GET /checkout-session/:cartId` | user | same body, **on a GET** (OQ-11) | 200 `{ status, session }`; redirect to `session.url` | as above, or 500 for a Stripe error |
 | `GET /` | user (own), manager, admin (all) | none | 200 list | |
-| `GET /:id` | **user only** (OQ-23), own orders | none | 200 `{ data }` | 404; 500 malformed id |
-| `PUT /:id/pay` | admin, manager | none | 200 `{ status, data }` | 404; 500 malformed id |
-| `PUT /:id/deliver` | admin, manager | none | 200 `{ status, data }` | 404; 500 malformed id |
+| `GET /:id` | **user only** (OQ-23), own orders | none | 200 `{ data }` | 404; 400 malformed id |
+| `PUT /:id/pay` | admin, manager | none | 200 `{ status, data }` | 404; 400 malformed id |
+| `PUT /:id/deliver` | admin, manager | none | 200 `{ status, data }` | 404; 400 malformed id |
 
 ## Stripe webhook: `POST /webhook-checkout`
 
-Called by Stripe, not by the frontend. Uses the raw body and the `stripe-signature` header ([server.js:34-38](../server.js#L34-L38), [orderService.js:221-243](../services/orderService.js#L221-L243)).
+Called by Stripe, not by the frontend. Uses the raw body and the `stripe-signature` header ([server.js:34-38](../server.js#L34-L38), [orderService.js:224-246](../services/orderService.js#L224-L246)).
 
 | Result | Status |
 |---|---|
@@ -277,4 +277,4 @@ Called by Stripe, not by the frontend. Uses the raw body and the `stripe-signatu
 
 ## Static files
 
-Uploads are public at the server root: `/categories/<file>`, `/brands/<file>`, `/products/<file>`, `/users/<file>` ([server.js:50](../server.js#L50)). CORS allows every origin.
+Uploads are public at the server root: `/categories/<file>`, `/brands/<file>`, `/products/<file>`, `/users/<file>` ([server.js:56](../server.js#L56)). CORS allows every origin.

@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 const {
   addProductToCartValidator,
+  updateSpecificItemValidator,
   deleteCartItemValidator,
 } = require("../utils/validators/cartValidator");
 const {
@@ -27,5 +28,5 @@ router.put("/applyCoupon", applayCoupon);
 router
   .route("/:itemId")
   .delete(deleteCartItemValidator, deleteSpecificCart)
-  .put(updateSpecificCartItem);
+  .put(updateSpecificItemValidator, updateSpecificCartItem);
 module.exports = router;
