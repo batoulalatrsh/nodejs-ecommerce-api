@@ -5,7 +5,7 @@ A full-featured RESTful API for an e-commerce platform, built with **Node.js**, 
 ## 🚀 Live Demo
 
 ```
-https://nodejs-ecommerce-api-production.up.railway.app
+https://nodejs-ecommerce-api-production-11599642.up.railway.app
 ```
 
 ## ✨ Features
