@@ -95,14 +95,16 @@ productSchema.pre(/^find/, function (next) {
 // This part for return URL to client
 const setImageUrl = (doc) => {
   // Set image URL
-  if (doc.imageCover) {
+  if (doc.imageCover && !doc.imageCover.startsWith("http")) {
     const imgUrl = `${process.env.BASE_URL}/products/${doc.imageCover}`;
     doc.imageCover = imgUrl;
   }
   if (doc.images) {
     const imageList = [];
     doc.images.forEach((img) => {
-      const imgUrl = `${process.env.BASE_URL}/products/${img}`;
+      const imgUrl = img.startsWith("http")
+        ? img
+        : `${process.env.BASE_URL}/products/${img}`;
       imageList.push(imgUrl);
     });
     doc.images = imageList;
@@ -110,6 +112,9 @@ const setImageUrl = (doc) => {
 };
 productSchema.post("init", (doc) => {
   setImageUrl(doc);
+  // URL is only for response, don't save it into DB
+  doc.unmarkModified("imageCover");
+  doc.unmarkModified("images");
 });
 
 productSchema.post("save", (doc) => {

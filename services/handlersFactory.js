@@ -5,7 +5,7 @@ const ApiFeatures = require("../utils/apiFeatures");
 exports.deleteOne = (Model) =>
   asyncHandler(async (req, res, next) => {
     const { id } = req.params;
-    const document = await Model.findOneAndDelete(id);
+    const document = await Model.findByIdAndDelete(id);
 
     if (!document) {
       return next(
@@ -20,7 +20,7 @@ exports.updateOne = (Model) =>
     const document = await Model.findOneAndUpdate(
       { _id: req.params.id },
       req.body,
-      { new: true },
+      { new: true, runValidators: true },
     );
     if (!document) {
       return next(
@@ -28,7 +28,7 @@ exports.updateOne = (Model) =>
       );
     }
     // Trigger "save" event when update document
-    document.save();
+    await document.save({ validateModifiedOnly: true });
     res.status(200).json({ data: document });
   });
 
@@ -61,7 +61,8 @@ exports.getAll = (Model, modelName = "") =>
   asyncHandler(async (req, res, next) => {
     let filter = {};
     if (req.filterObj) {
-      filter = req.filterObj;
+      // $and => prevent query string from overriding this filter
+      filter = { $and: [req.filterObj] };
     }
     // Build query
     const documentsCount = await Model.countDocuments();

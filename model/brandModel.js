@@ -23,13 +23,15 @@ const brandSchema = new mongoose.Schema(
 
 const setImageUrl = (doc) => {
   // Set image URL
-  if (doc.image) {
+  if (doc.image && !doc.image.startsWith("http")) {
     const imgUrl = `${process.env.BASE_URL}/brands/${doc.image}`;
     doc.image = imgUrl;
   }
 };
 brandSchema.post("init", (doc) => {
   setImageUrl(doc);
+  // URL is only for response, don't save it into DB
+  doc.unmarkModified("image");
 });
 
 brandSchema.post("save", (doc) => {

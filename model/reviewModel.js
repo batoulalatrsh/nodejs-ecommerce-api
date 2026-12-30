@@ -17,16 +17,21 @@ const reviewSchema = new mongoose.Schema(
       type: mongoose.Schema.ObjectId,
       ref: "User",
       required: [true, "Review must belong to user"],
+      immutable: true,
     },
     // Parent reference (one to many)
     product: {
       type: mongoose.Schema.ObjectId,
       ref: "Product",
       required: [true, "Review must belong to product"],
+      immutable: true,
     },
   },
   { timestamps: true },
 );
+
+// User can create only one review for each product
+reviewSchema.index({ user: 1, product: 1 }, { unique: true });
 
 reviewSchema.pre(/^find/, function () {
   this.populate({ path: "user", select: "name" });
