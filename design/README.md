@@ -5,7 +5,7 @@ Everything needed to build the approved design. **The mockup shows how it looks;
 | File | What it is |
 |---|---|
 | `olea-mockup.html` | Every page, working with sample data. Open it in a browser. **Stays on this computer** (see below) |
-| [tokens.css](tokens.css) | Colours, text sizes, weights, corners and spacing |
+| [globals.css](../frontend/src/app/globals.css) | Colours, text sizes, weights, corners and spacing, as used by the site |
 | [logo/](logo/) | `olea-on-yellow` for the header, `olea-on-dark` for the footer and dashboard, `olea-on-white` for sign-in pages, `olea-mark` for the browser tab |
 | [Design direction](../docs/design-direction.md) | The rules and the reasons |
 | [API-to-UI mapping](../docs/api-ui-mapping.md) | What each component reads, sends and shows when it fails |
@@ -22,7 +22,7 @@ The bar at the top is not part of the design. It changes the **page**, the **vis
 - Names, prices, reviews and photos are samples.
 - Nothing is saved: reloading starts again.
 
-**Do not upload the mockup.** Its photos are cut from other stores' screenshots, and this repository is public. Git skips the file, so it is also missing in new worktrees and on other computers: open it from this folder.
+**Do not upload the mockup.** Its photos are cut from other stores' screenshots, and this repository is public. Git skips the file, so it is missing on other computers. `.worktreeinclude` copies it into the worktrees that Claude Code makes.
 
 ## Which mockup page shows which route
 
@@ -47,7 +47,7 @@ The bar at the top is not part of the design. It changes the **page**, the **vis
 | `/dashboard/users`, `/new`, `/:userId/edit` | Users, New user, Edit user |
 | Any other path | Page not found |
 
-"Components and states" shows the product card, buttons, fields, status labels, messages and logos in every state. **Build these first.**
+"Components and states" shows the product card, buttons, fields, status labels, messages and logos in every state. The built ones are at `/dev/components` while the site runs with `npm run dev`.
 
 ## Rules that are easy to miss
 
@@ -61,4 +61,4 @@ The bar at the top is not part of the design. It changes the **page**, the **vis
 
 ## Asking for a page
 
-> Build the **[name]** page. Follow the pattern in `src/features/catalog`. Take the data and errors from `docs/api-ui-mapping.md`, the look from `docs/design-direction.md` and `design/tokens.css`, and compare with the **[page]** page in `design/olea-mockup.html`. Include loading, empty and error states, Arabic and English, phone and computer.
+> Build the **[name]** page. Follow the pattern in `src/features/catalog`. Take the data and errors from `docs/api-ui-mapping.md`, the look from `docs/design-direction.md` and the values in `frontend/src/app/globals.css`, and compare with the **[page]** page in `design/olea-mockup.html`. Include loading, empty and error states, Arabic and English, phone and computer.

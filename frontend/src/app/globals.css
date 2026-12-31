@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "@fontsource-variable/cairo";
+
+/* olea design values. The reasons are in docs/design-direction.md
+   "initial" removes the values Tailwind brings, so only these can be used */
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-md: 761px; /* tablet; smaller is a phone */
+  --breakpoint-lg: 1101px; /* laptop */
+  --breakpoint-xl: 1401px; /* wide screen */
+
+  /* Main colours */
+  --color-*: initial;
+  --color-ink: #111827; /* text, category row, footer, dashboard menu, main buttons */
+  --color-ink-hover: #1f2937;
+  --color-yellow: #facc15; /* header and buying buttons only; never text on white */
+  --color-yellow-hover: #eab308;
+  --color-white: #ffffff;
+  --color-page: #f3f4f6;
+  --color-photo: #f6f6f6; /* behind product photos */
+
+  /* Text and lines */
+  --color-quiet: #4b5563;
+  --color-line: #e5e7eb;
+  --color-field: #6b7280; /* input borders */
+  --color-link: #1d4ed8;
+  --color-faint: #9ca3af; /* small titles, on near-black only */
+
+  /* Meaning */
+  --color-red: #dc2626; /* discount, delete, errors, cart number, saved heart */
+  --color-red-hover: #b91c1c;
+  --color-green: #15803d; /* in stock, success */
+  --color-star: #d97706;
+
+  /* Status labels: text on background */
+  --color-label-blue: #1e40af;
+  --color-label-blue-bg: #dbeafe;
+  --color-label-green: #166534;
+  --color-label-green-bg: #dcfce7;
+  --color-label-brown: #92400e;
+  --color-label-brown-bg: #fef3c7;
+
+  /* Type: 600 is the heaviest weight anywhere */
+  --font-*: initial;
+  --font-sans: "Cairo Variable", Cairo, "Segoe UI", Tahoma, sans-serif;
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500; /* card titles, menus, field names */
+  --font-weight-semibold: 600; /* headlines, prices, buttons */
+  --text-*: initial;
+  --text-small: 13px;
+  --text-note: 14px;
+  --text-body: 15px;
+  --text-control: 16px; /* buttons and fields */
+  --text-panel: 20px; /* titles inside a card; sections on phones */
+  --text-section: 23px;
+  --text-title: 26px;
+  --text-banner: 46px;
+  --leading-*: initial;
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --leading-long: 1.7; /* descriptions and reviews */
+
+  /* Shape and space */
+  --radius-*: initial;
+  --radius-label: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --shadow-*: initial;
+  --shadow-menu: 0 12px 32px rgb(17 24 39 / 0.16); /* menus and dialogs only */
+  --spacing-control: 44px; /* smallest height of buttons and fields */
+}
+
+@layer base {
+  /* Edge adds its own eye beside our "Show" button */
+  ::-ms-reveal {
+    display: none;
+  }
+
+  html {
+    accent-color: var(--color-ink);
+  }
+
+  body {
+    @apply bg-page font-sans text-body leading-normal text-ink;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold;
+  }
+
+  h1 {
+    @apply text-title;
+  }
+
+  b,
+  strong {
+    @apply font-semibold;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    @apply bg-yellow text-ink;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-link);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* The page width, with 28 at the sides and 12 on phones */
+@utility wrap {
+  width: 100%;
+  max-width: 1720px;
+  margin-inline: auto;
+  padding-inline: 12px;
+
+  @variant md {
+    padding-inline: 28px;
+  }
+}
+
+/* A white card on the grey page */
+@utility panel {
+  background: var(--color-white);
+  border-radius: var(--radius-card);
+}
+
+/* Arrows that point the other way in Arabic */
+@utility flip {
+  &:where([dir="rtl"], [dir="rtl"] *) {
+    transform: scaleX(-1);
+  }
+}
