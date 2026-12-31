@@ -1,0 +1,3 @@
+# Files that Git skips, but every new worktree needs
+design/olea-mockup.html
+frontend/.env.local
