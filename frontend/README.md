@@ -22,7 +22,7 @@ npm run dev
 
 Then open http://localhost:3000.
 
-`npm install` is needed only the first time, or when packages change. If `.env.local` is missing, copy `.env.example` to `.env.local`.
+`npm install` is needed only the first time, or when packages change. If `.env.local` is missing, copy `.env.example` to `.env.local`. The number in `API_URL` must be the same as `PORT` in `config.env`. If they differ, the site says "We cannot reach the store".
 
 **No backend running?** Use the fake one. Run `npm run fake-api`, put `API_URL=http://localhost:5055` in `.env.local`, and sign in with `sara@example.com`, `manager@example.com` or `admin@example.com`. The password is at the top of [tests/fake-api.js](tests/fake-api.js). Change the address back afterwards.
 

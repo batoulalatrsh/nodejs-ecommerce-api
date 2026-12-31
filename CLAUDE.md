@@ -87,4 +87,4 @@ Tailwind CSS 4, next-intl, Radix (`radix-ui`), react-hook-form with zod, lucide-
 
 ## Backend
 
-`npm run start:dev` starts it on port 5000. `nodemon.json` keeps frontend saves from restarting it.
+`npm run start:dev` starts it on the `PORT` in `config.env`: 8000 on the owner's computer. `nodemon.json` keeps frontend saves from restarting it.
